@@ -1,10 +1,14 @@
 {
-    "dependencies": {
-        "settings": 2
-    },
-    "id_name": "forge_installer",
-    "version": 3,
-    "author": "tom",
+    "id": "forge_installer",
     "name": "Forge installer",
-    "description": ""
+    "version": "1.4.0",
+    "author": "tom",
+    "description": "",
+    "dependencies": [
+        {
+            "id": "e_java",
+            "min": "1.0.0"
+        }
+    ],
+    "operatingSystems": []
 }

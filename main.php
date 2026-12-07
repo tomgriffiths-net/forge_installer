@@ -1,12 +1,12 @@
 <?php
 class forge_installer{
     public static function downloadVersion(string $minecraftVersion, string $specialVersion):bool{
-        return downloader::downloadFile(settings::read('url') . '/' . $minecraftVersion . '-' . $specialVersion . '/forge-' . $minecraftVersion . '-' . $specialVersion . '-installer.jar', settings::read('libraryDir') . '\\forge-' . $minecraftVersion . '-' . $specialVersion . '-installer.jar');
+        return downloader::downloadFile(settings::read('url') . '/' . $minecraftVersion . '-' . $specialVersion . '/forge-' . $minecraftVersion . '-' . $specialVersion . '-installer.jar', settings::read('libraryDir') . '/forge-' . $minecraftVersion . '-' . $specialVersion . '-installer.jar');
     }
     public static function init():void{
         $defaultSettings = array(
             "url" => "https://maven.minecraftforge.net/net/minecraftforge/forge",
-            "libraryDir" => "mcservers\\library\\forge"
+            "libraryDir" => "mcservers/library/forge"
         );
         foreach($defaultSettings as $settingName => $settingValue){
             settings::set($settingName,$settingValue,false);
@@ -16,16 +16,23 @@ class forge_installer{
         return settings::set($settingName,$settingValue,$overwrite);
     }
     public static function installForge(string $minecraftVersion, string $specialVersion, string $path, bool $autoDownload = true):bool|string{
+        // The installer runs with the Java the server needs, which is not always the java on PATH.
+        $java = self::java($minecraftVersion, $autoDownload);
+        if(!$java){
+            return false;
+        }
+
         $jarName = 'forge-' . $minecraftVersion . '-' . $specialVersion . '-installer.jar';
-        $file = settings::read('libraryDir') . '\\' . $jarName;
+        $file = settings::read('libraryDir') . '/' . $jarName;
         $i=0;
         retry:
         if(is_file($file)){
-            files::copyFile($file,$path . '\\' . $jarName);
-            cmd::run('java -jar "' . $path . '\\' . $jarName . '" --installServer "' . $path . '"');
-            unlink($path . '\\' . $jarName);
-            unlink($jarName . '.log');
-            if(is_dir($path . "//libraries")){
+            files::copyFile($file,$path . '/' . $jarName);
+            cmd::run(cmd::arg($java) . ' -jar ' . cmd::arg($path . '/' . $jarName) . ' --installServer ' . cmd::arg($path));
+            @unlink($path . '/' . $jarName);
+            // The installer writes its log to the current working directory, it won't exist if java failed to start.
+            @unlink($jarName . '.log');
+            if(is_dir($path . "/libraries")){
                 return true;
             }
         }
@@ -38,9 +45,58 @@ class forge_installer{
         }
         return false;
     }
+    /**
+     * Finds the Java a Minecraft version's server needs.
+     *
+     * @param string $minecraftVersion The Minecraft version, e.g. 1.12.2 or 1.21.4.
+     * @param boolean $autoInstall Install that Java through e_java when it is missing.
+     * @return string|null The java executable to use, or null if a suitable Java is not installed.
+     */
+    public static function java(string $minecraftVersion, bool $autoInstall = true):?string{
+        // Forge for 1.16.5 and older needs Java 8. 1.17 to 1.20.4 need 17 (1.17 itself needs 16), 1.20.5 and newer need 21.
+        // Newer versions accept newer Java, the oldest suitable one installed is used.
+        if(version_compare($minecraftVersion, '1.17', '<')){
+            $major = 8;
+            $orNewer = false;
+        }
+        elseif(version_compare($minecraftVersion, '1.20.5', '<')){
+            $major = 17;
+            $orNewer = true;
+        }
+        else{
+            $major = 21;
+            $orNewer = true;
+        }
+        $needs = "Java $major" . ($orNewer ? " or newer" : "");
+
+        $java = e_java::path($major, $orNewer);
+        if(!$java && $autoInstall){
+            mklog(1, "Minecraft $minecraftVersion needs $needs, installing Java $major");
+            if(e_java::install($major)){
+                $java = e_java::path($major, $orNewer);
+            }
+        }
+
+        if(!$java){
+            mklog(2, "Minecraft $minecraftVersion needs $needs, which is not installed");
+        }
+        return $java;
+    }
     public static function listVersions():array{
-        return array(
-            "1.21.4" => ["54.1.0"],
+        return [
+            "26.3"   => ["66.1.9"],
+            "26.2"   => ["65.1.5"],
+            "26.1.2" => ["64.1.5"],
+            "26.1.1" => ["63.0.2"],
+            "26.1"   => ["62.0.9"],
+            "1.21.11"=> ["61.2.4"],
+            "1.21.10"=> ["60.1.18"],
+            "1.21.9" => ["59.0.5"],
+            "1.21.8" => ["58.1.26"],
+            "1.21.7" => ["57.0.3"],
+            "1.21.6" => ["56.0.9"],
+            "1.21.5" => ["55.1.18"],
+            "1.21.4" => ["54.1.22"],
             "1.21.3" => ["53.0.53"],
             "1.21.1" => ["52.0.22"],
             "1.21"   => ["51.0.33"],
@@ -85,7 +141,7 @@ class forge_installer{
             "1.8"    => ["11.14.4.1563"],
             "1.7.10" => ["10.13.4.1614"],
             "1.7.2"  => ["10.12.2.1161"]
-        );
+        ];
     }
     public static function listSpecialVersions(string $version):array{
         return self::listVersions()[$version];

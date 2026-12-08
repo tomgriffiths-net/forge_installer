@@ -2,7 +2,7 @@
     "id": "forge_installer",
     "version": "1.5.0",
     "author": "tom",
-    "name": "Forge installer",
+    "name": "Forge installer (Dev)",
     "dependencies": [
         {
             "id": "e_java",

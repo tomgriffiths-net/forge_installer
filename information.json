@@ -1,14 +1,17 @@
 {
     "id": "forge_installer",
-    "name": "Forge installer",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "author": "tom",
-    "description": "",
+    "name": "Forge installer",
     "dependencies": [
         {
             "id": "e_java",
             "min": "1.0.0"
         }
     ],
-    "operatingSystems": []
+    "minCliVersion": "2.3.0",
+    "minPhpVersion": "8.3.0",
+    "operatingSystems": [],
+    "architectures": [],
+    "description": ""
 }

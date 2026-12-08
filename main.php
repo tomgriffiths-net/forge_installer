@@ -17,7 +17,7 @@ class forge_installer{
     }
     public static function installForge(string $minecraftVersion, string $specialVersion, string $path, bool $autoDownload = true):bool|string{
         // The installer runs with the Java the server needs, which is not always the java on PATH.
-        $java = self::java($minecraftVersion, $autoDownload);
+        $java = self::javaExecutable($minecraftVersion, $autoDownload);
         if(!$java){
             return false;
         }
@@ -46,34 +46,50 @@ class forge_installer{
         return false;
     }
     /**
-     * Finds the Java a Minecraft version's server needs.
+     * Gets the oldest Java a Minecraft version's server runs on, using the javaRules in files/versions.json.
      *
-     * @param string $minecraftVersion The Minecraft version, e.g. 1.12.2 or 1.21.4.
-     * @param boolean $autoInstall Install that Java through e_java when it is missing.
-     * @return string|null The java executable to use, or null if a suitable Java is not installed.
+     * @param string $minecraftVersion A Minecraft release version, e.g. 1.12.2, 1.21.4 or 26.1.
+     * @return integer|null The major Java version, or null if it is not a Minecraft release version.
      */
-    public static function java(string $minecraftVersion, bool $autoInstall = true):?string{
-        // Forge for 1.16.5 and older needs Java 8. 1.17 to 1.20.4 need 17 (1.17 itself needs 16), 1.20.5 and newer need 21.
-        // Newer versions accept newer Java, the oldest suitable one installed is used.
-        if(version_compare($minecraftVersion, '1.17', '<')){
-            $major = 8;
-            $orNewer = false;
+    public static function minimumJavaVersion(string $minecraftVersion):?int{
+        return self::javaRule($minecraftVersion)['java'] ?? null;
+    }
+    /**
+     * Finds the java executable for a Minecraft version's server.
+     * Uses exactly the minimum version when its rule in files/versions.json is "exact" (Forge for versions needing Java 8 only works on 8),
+     * otherwise the oldest installed Java that is new enough.
+     *
+     * @param string $minecraftVersion A Minecraft release version, e.g. 1.12.2, 1.21.4 or 26.1.
+     * @param boolean $autoInstall Install a suitable Java through e_java when none is installed.
+     * @return string|null The java executable, or null if it is not a Minecraft version or a suitable Java is not installed.
+     */
+    public static function javaExecutable(string $minecraftVersion, bool $autoInstall = true):?string{
+        $rule = self::javaRule($minecraftVersion);
+        if(!$rule){
+            mklog(2, "Cannot find Java for $minecraftVersion: it is not a Minecraft release version, or files/versions.json has no javaRules entry for it");
+            return null;
         }
-        elseif(version_compare($minecraftVersion, '1.20.5', '<')){
-            $major = 17;
-            $orNewer = true;
-        }
-        else{
-            $major = 21;
-            $orNewer = true;
-        }
-        $needs = "Java $major" . ($orNewer ? " or newer" : "");
 
-        $java = e_java::path($major, $orNewer);
+        $minimum = $rule['java'];
+        $orNewer = !$rule['exact'];
+        $needs = "Java $minimum" . ($orNewer ? " or newer" : "");
+
+        $java = e_java::path($minimum, $orNewer);
         if(!$java && $autoInstall){
-            mklog(1, "Minecraft $minecraftVersion needs $needs, installing Java $major");
-            if(e_java::install($major)){
-                $java = e_java::path($major, $orNewer);
+            // Install the first long term support version that is new enough, e.g. 17 when 16 is the minimum.
+            $install = $minimum;
+            if($orNewer){
+                foreach(self::config()['ltsJava'] ?? [] as $lts){
+                    if($lts >= $minimum){
+                        $install = $lts;
+                        break;
+                    }
+                }
+            }
+
+            mklog(1, "Minecraft $minecraftVersion needs $needs, installing Java $install");
+            if(e_java::install($install)){
+                $java = e_java::path($minimum, $orNewer);
             }
         }
 
@@ -83,74 +99,51 @@ class forge_installer{
         return $java;
     }
     public static function listVersions():array{
-        return [
-            "26.3"   => ["66.1.9"],
-            "26.2"   => ["65.1.5"],
-            "26.1.2" => ["64.1.5"],
-            "26.1.1" => ["63.0.2"],
-            "26.1"   => ["62.0.9"],
-            "1.21.11"=> ["61.2.4"],
-            "1.21.10"=> ["60.1.18"],
-            "1.21.9" => ["59.0.5"],
-            "1.21.8" => ["58.1.26"],
-            "1.21.7" => ["57.0.3"],
-            "1.21.6" => ["56.0.9"],
-            "1.21.5" => ["55.1.18"],
-            "1.21.4" => ["54.1.22"],
-            "1.21.3" => ["53.0.53"],
-            "1.21.1" => ["52.0.22"],
-            "1.21"   => ["51.0.33"],
-            "1.20.6" => ["50.1.0"],
-            "1.20.4" => ["49.1.0"],
-            "1.20.3" => ["49.0.2"],
-            "1.20.2" => ["48.1.0"],
-            "1.20.1" => ["47.3.0"],
-            "1.20"   => ["46.0.14"],
-            "1.19.4" => ["45.2.0"],
-            "1.19.3" => ["44.1.0"],
-            "1.19.2" => ["43.4.0"],
-            "1.19.1" => ["42.0.9"],
-            "1.19"   => ["41.1.0"],
-            "1.18.2" => ["40.2.0"],
-            "1.18.1" => ["39.1.0"],
-            "1.18"   => ["38.0.17"],
-            "1.17.1" => ["37.1.1"],
-            "1.16.5" => ["36.2.34"],
-            "1.16.4" => ["35.1.4"],
-            "1.16.3" => ["34.1.0"],
-            "1.16.2" => ["33.0.61"],
-            "1.16.1" => ["32.0.108"],
-            "1.15.2" => ["31.2.57"],
-            "1.15.1" => ["30.0.51"],
-            "1.15"   => ["29.0.4"],
-            "1.14.4" => ["28.2.26"],
-            "1.14.3" => ["27.0.60"],
-            "1.14.2" => ["26.0.63"],
-            "1.13.2" => ["25.0.223"],
-            "1.12.2" => ["14.23.5.2859"],
-            "1.12.1" => ["14.22.1.2478"],
-            "1.12"   => ["14.21.1.2387"],
-            "1.11.2" => ["13.20.1.2588"],
-            "1.11"   => ["13.19.1.2189"],
-            "1.10.2" => ["12.18.3.2511"],
-            "1.10"   => ["12.18.0.2000"],
-            "1.9.4"  => ["12.17.0.2317"],
-            "1.9"    => ["12.16.1.1887"],
-            "1.8.9"  => ["11.15.1.2318"],
-            "1.8.8"  => ["11.15.0.1655"],
-            "1.8"    => ["11.14.4.1563"],
-            "1.7.10" => ["10.13.4.1614"],
-            "1.7.2"  => ["10.12.2.1161"]
-        ];
+        return self::config()['forgeVersions'] ?? [];
     }
     public static function listSpecialVersions(string $version):array{
-        return self::listVersions()[$version];
+        return self::listVersions()[$version] ?? [];
     }
     public static function listMinecraftVersions():array{
         $array = array();
         foreach(self::listVersions() as $version => $versionBuilds){
-            $array[] = $version;
+            $array[] = (string) $version;
         }
         return $array;
+    }
+    /**
+     * Finds the javaRules entry covering a Minecraft version.
+     *
+     * @return array|null The rule (from, to, java, exact), or null if no rule covers it or it is not a release version.
+     */
+    private static function javaRule(string $minecraftVersion):?array{
+        // Release versions only: 1.x or 1.x.y up to 1.21.11, then the year and drop number from 2026 (26.1, 26.1.1...).
+        // Rejects snapshots (25w14a), pre-releases (26.1-pre1) and anything else version_compare() would misread.
+        if(!preg_match('/^(1|\d{2})\.\d+(?:\.\d+)?$/', $minecraftVersion, $m)){
+            return null;
+        }
+        // The newest rule has no end, so cap year versions at next year (99.1 is not a version).
+        if($m[1] !== '1' && (int) $m[1] > (int) date('y') + 1){
+            return null;
+        }
+
+        foreach(self::config()['javaRules'] ?? [] as $rule){
+            if(version_compare($minecraftVersion, $rule['from'], '>=') && ($rule['to'] === null || version_compare($minecraftVersion, $rule['to'], '<='))){
+                return ['from' => $rule['from'], 'to' => $rule['to'], 'java' => (int) $rule['java'], 'exact' => (bool) ($rule['exact'] ?? false)];
+            }
+        }
+        return null;
+    }
+    /**
+     * Reads files/versions.json: javaRules (which Java each range of Minecraft versions needs), ltsJava (Java versions to install)
+     * and forgeVersions (Minecraft version => Forge versions). Edit that file for new Minecraft, Forge or Java releases.
+     */
+    private static function config():array{
+        $config = json::readFile(__DIR__ . '/files/versions.json', false);
+        if(!is_array($config)){
+            mklog(3, "Failed to read forge_installer's files/versions.json");
+            return [];
+        }
+        return $config;
     }
 }

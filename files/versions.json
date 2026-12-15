@@ -1,10 +1,10 @@
 {
     "javaRules": [
-        {"from":"1.0",   "to":"1.16.5", "java":8,  "exact":true},
-        {"from":"1.17",  "to":"1.17.1", "java":16, "exact":false},
-        {"from":"1.18",  "to":"1.20.4", "java":17, "exact":false},
-        {"from":"1.20.5","to":"1.21.11","java":21, "exact":false},
-        {"from":"26.1",  "to":null,     "java":25, "exact":false}
+        {"from":"1.0","to":"1.16.5","java":8,"exact":true},
+        {"from":"1.17","to":"1.17.1","java":16,"exact":false},
+        {"from":"1.18","to":"1.20.4","java":17,"exact":false},
+        {"from":"1.20.5","to":"1.21.11","java":21,"exact":false},
+        {"from":"26.1","to":null,"java":25,"exact":false}
     ],
     "ltsJava": [8, 11, 17, 21, 25],
     "forgeVersions": {

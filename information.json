@@ -1,6 +1,6 @@
 {
     "id": "forge_installer",
-    "version": "1.7.0",
+    "version": "1.7.1",
     "author": "tom",
     "name": "Forge installer",
     "dependencies": [
@@ -13,5 +13,5 @@
     "minPhpVersion": "8.3.0",
     "operatingSystems": [],
     "architectures": [],
-    "description": "Now uses the maven site to get version information, with the local version info as a fallback."
+    "description": "Removed extra curl close."
 }

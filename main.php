@@ -303,7 +303,6 @@ class forge_installer{
             mklog(0, "Failed to read " . $url . ": " . curl_error($curl));
             $body = null;
         }
-        curl_close($curl);
         return $body;
     }
     /**
